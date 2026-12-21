@@ -2,6 +2,7 @@ import json
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "lib"))
 import review  # noqa: E402
@@ -57,6 +58,23 @@ class TestReviewNormalize(unittest.TestCase):
     def test_bad_line_value_coerced_to_none(self):
         arr = [{"file": "a.py", "line": "not-a-number", "severity": "low", "title": "t", "body": "b"}]
         self.assertIsNone(review.normalize_findings(json.dumps(arr), "claude")[0]["line"])
+
+
+class TestLiveReview(unittest.TestCase):
+    @mock.patch("review.subprocess.run")
+    def test_claude_review_runs_toolless_inside_repo(self, run):
+        run.return_value.stdout = "[]"
+        review.review_with_claude("DIFF", "TEMPLATE", "/repo", claude_bin="claude-test")
+        args, kwargs = run.call_args
+        self.assertEqual(args[0][0:2], ["claude-test", "-p"])
+        self.assertEqual(args[0][-2:], ["--tools", ""])
+        self.assertEqual(kwargs["cwd"], "/repo")
+
+    @mock.patch("review.review_with_codex", return_value=[])
+    @mock.patch("review.review_with_claude", return_value=[])
+    def test_dual_review_confines_claude_to_repo(self, claude, codex):
+        review.dual_review("DIFF", "/repo", "TEMPLATE")
+        claude.assert_called_once_with("DIFF", "TEMPLATE", "/repo")
 
 
 if __name__ == "__main__":

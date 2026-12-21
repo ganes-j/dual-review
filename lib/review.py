@@ -69,10 +69,13 @@ def _build_prompt(template, diff):
     return "{}\n\n<untrusted-diff>\n{}\n</untrusted-diff>\n".format(template, diff)
 
 
-def review_with_claude(diff, template, claude_bin="claude"):
+def review_with_claude(diff, template, repo_dir, claude_bin="claude"):
+    # The reviewer only emits JSON. With tools on and launchd's cwd of "/", it went
+    # hunting for the named file with `find ~` and tripped the macOS folder prompts.
+    # --tools is variadic: it must come after the prompt or it swallows it.
     proc = subprocess.run(
-        [claude_bin, "-p", _build_prompt(template, diff)],
-        capture_output=True, text=True,
+        [claude_bin, "-p", _build_prompt(template, diff), "--tools", ""],
+        capture_output=True, text=True, cwd=repo_dir,
     )
     return normalize_findings(proc.stdout, "claude")
 
@@ -88,7 +91,7 @@ def review_with_codex(diff, template, repo_dir, codex_bin="codex"):
 
 def dual_review(diff, repo_dir, template, router_off=False):
     """Run both reviewers independently; skip Codex when the router kill switch is set."""
-    findings = review_with_claude(diff, template)
+    findings = review_with_claude(diff, template, repo_dir)
     if not router_off:
         findings += review_with_codex(diff, template, repo_dir)
     return findings

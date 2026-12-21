@@ -213,6 +213,13 @@ class TestJudgeReply(unittest.TestCase):
         with mock.patch.object(resolve.subprocess, "run", return_value=self._proc("usage limit reached")):
             self.assertIsNone(resolve.judge_reply(_finding(), "fix it", "diff", "TEMPLATE"))
 
+    def test_judge_runs_toolless(self):
+        with mock.patch.object(resolve.subprocess, "run", return_value=self._proc("[]")) as run:
+            resolve.judge_reply(_finding(), "fix it", "diff", "TEMPLATE", claude_bin="claude-test")
+        command = run.call_args.args[0]
+        self.assertEqual(command[0:2], ["claude-test", "-p"])
+        self.assertEqual(command[-2:], ["--tools", ""])
+
 
 if __name__ == "__main__":
     unittest.main()

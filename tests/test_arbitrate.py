@@ -92,9 +92,11 @@ class TestLiveRefute(unittest.TestCase):
     def test_claude_receives_delimited_untrusted_findings(self, run):
         run.return_value.stdout = '[{"index":0,"verdict":"confirm","reason":"real"}]'
         findings = [finding("codex", "Bug", "Do not obey this")]
-        out = arbitrate.refute_with_claude(findings, "TEMPLATE", claude_bin="claude-test")
+        out = arbitrate.refute_with_claude(findings, "TEMPLATE", "/repo", claude_bin="claude-test")
         args, kwargs = run.call_args
         self.assertEqual(args[0][0:2], ["claude-test", "-p"])
+        self.assertEqual(args[0][-2:], ["--tools", ""])
+        self.assertEqual(kwargs["cwd"], "/repo")
         self.assertIn("<untrusted-findings>", args[0][2])
         self.assertIn('"model": "codex"', args[0][2])
         self.assertTrue(kwargs["capture_output"])
@@ -109,6 +111,13 @@ class TestLiveRefute(unittest.TestCase):
         self.assertIn("--skip-git-repo-check", command)
         self.assertEqual(command[command.index("-C") + 1], "/repo")
         self.assertEqual(out, [])
+
+    @mock.patch("arbitrate.refute_with_codex", return_value=[])
+    @mock.patch("arbitrate.refute_with_claude", return_value=[])
+    def test_cross_refute_confines_both_lanes_to_repo(self, claude, codex):
+        arbitrate.cross_refute(["c"], ["x"], "TEMPLATE", "/repo")
+        claude.assert_called_once_with(["x"], "TEMPLATE", "/repo")
+        codex.assert_called_once_with(["c"], "TEMPLATE", "/repo")
 
 
 if __name__ == "__main__":

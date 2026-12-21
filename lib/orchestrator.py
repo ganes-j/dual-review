@@ -17,9 +17,12 @@ import review  # noqa: E402
 import scope  # noqa: E402
 import state  # noqa: E402
 
-CONFIG_PATH = os.path.join(_ROOT, "config", "allowlist.json")
-STATE_PATH = os.path.join(_ROOT, "state", "dual-review.json")
-MANUAL_AUDIT_PATH = os.path.join(_ROOT, "state", "manual-audit.log")
+# The repo allowlist and run state are per-machine, so they live outside the skill
+# folder, which may be a shared or published checkout.
+_LOCAL = os.environ.get("DUAL_REVIEW_HOME") or os.path.join(os.path.expanduser("~"), ".claude", "dual-review-local")
+CONFIG_PATH = os.path.join(_LOCAL, "config", "allowlist.json")
+STATE_PATH = os.path.join(_LOCAL, "state", "dual-review.json")
+MANUAL_AUDIT_PATH = os.path.join(_LOCAL, "state", "manual-audit.log")
 REVIEW_PROMPT = os.path.join(_ROOT, "prompts", "review.md")
 REFUTE_PROMPT = os.path.join(_ROOT, "prompts", "refute.md")
 JUDGE_PROMPT = os.path.join(_ROOT, "prompts", "judge.md")

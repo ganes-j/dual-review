@@ -26,17 +26,17 @@ Each tick, for every repo in the `watch` list:
 git clone <this-repo> dual-review && cd dual-review
 
 # 1. Create your config from the example and edit it (see Configure below).
-cp config/allowlist.example.json config/allowlist.json
+mkdir -p ~/.claude/dual-review-local/config && cp config/allowlist.example.json ~/.claude/dual-review-local/config/allowlist.json
 
 # 2. Run once manually to confirm your logins work.
 python3 lib/orchestrator.py --once --dry-run
 ```
 
-`config/allowlist.json` is gitignored — your repo list stays local and is never committed. To run the scheduled watcher, also edit the launchd plist paths (see *Enable the scheduled watcher*).
+The allowlist lives in `~/.claude/dual-review-local/` (or `$DUAL_REVIEW_HOME`), outside the skill folder, so your repo list stays local and is never committed. To run the scheduled watcher, also edit the launchd plist paths (see *Enable the scheduled watcher*), and run `mkdir -p ~/.claude/dual-review-local/state` before loading it: launchd opens its log files before the watcher script runs. If you set `DUAL_REVIEW_HOME`, add it to the plist's `EnvironmentVariables` too.
 
 ## Configure
 
-`config/allowlist.json` (copied from `config/allowlist.example.json`):
+`~/.claude/dual-review-local/config/allowlist.json` (copied from `config/allowlist.example.json`):
 
 - `watch` — repos polled each tick. Add repos here to have them reviewed.
 - `allow` — the safety gate (owner globs, e.g. `your-username/*`). A watched repo must also pass this.
@@ -47,7 +47,7 @@ python3 lib/orchestrator.py --once --dry-run
 
 Cloning the tool does **not** turn it on. It only reviews PRs once you load the launchd agent, and then it posts autonomously on every PR in `watch` — so turn it on deliberately.
 
-First edit `launchd/com.dual-review.watch.plist` and replace `/absolute/path/to/dual-review` with your clone's absolute path (three places). Then:
+First edit `launchd/com.dual-review.watch.plist` and replace `/absolute/path/to/dual-review` with your clone's absolute path (two places) and `/Users/YOU` with your home directory (two places). Then:
 
 ```bash
 cp launchd/com.dual-review.watch.plist ~/Library/LaunchAgents/
@@ -55,7 +55,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.dual-review.watch.pl
 launchctl list | grep dual-review        # status
 ```
 
-Ticks every 5 minutes, logging to `state/watch.log` (mode 600, secret-scrubbed, rotated). A failed tick fires a macOS notification instead of stopping silently.
+Ticks every 5 minutes, logging to `~/.claude/dual-review-local/state/watch.log` (mode 600, secret-scrubbed, rotated). A failed tick fires a macOS notification instead of stopping silently.
 
 ## Run manually
 
@@ -78,7 +78,7 @@ python3 lib/orchestrator.py --repo your-work-org/some-repo --pr 42            # 
 python3 lib/orchestrator.py --repo your-work-org/some-repo --pr 42 --codex    # also run the Codex (OpenAI) lane
 ```
 
-A `manual_allow` repo is never auto-polled and requires an explicit `--pr`. It defaults to **Claude-only**; `--codex` opts that run into the Codex (OpenAI) lane. Every manual review is recorded to `state/manual-audit.log` (`timestamp · repo#pr · lanes`) before the review runs, so a failed review still leaves a trail.
+A `manual_allow` repo is never auto-polled and requires an explicit `--pr`. It defaults to **Claude-only**; `--codex` opts that run into the Codex (OpenAI) lane. Every manual review is recorded to `~/.claude/dual-review-local/state/manual-audit.log` (`timestamp · repo#pr · lanes`) before the review runs, so a failed review still leaves a trail.
 
 > Sending a denied repo's diff to the Codex lane means that source leaves your machine for OpenAI. Only enable `--codex` on a work repo if your organization sanctions that egress. The default is Claude-only, and every manual review is audited.
 
@@ -123,9 +123,9 @@ Standard-library `unittest`, no dependencies.
 ```
 lib/          orchestrator, scope gate, discovery, review, arbitration, posting, resolution, audit, scrub
 prompts/      review / refute / judge prompt templates
-config/       allowlist.example.json (copy to allowlist.json — gitignored, local)
+config/       allowlist.example.json (copy to ~/.claude/dual-review-local/config/allowlist.json)
 launchd/      com.dual-review.watch.plist
 bin/          watch.sh (launchd entrypoint)
 tests/        unittest suite
-state/        runtime logs + marker state (gitignored)
+state/        launchd stdout/stderr only; run state and logs live in ~/.claude/dual-review-local/state/
 ```
