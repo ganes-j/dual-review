@@ -198,10 +198,10 @@ def _build_prompt(template, findings):
     return "{}\n\n<untrusted-findings>\n{}\n</untrusted-findings>\n".format(template, payload)
 
 
-def refute_with_claude(other_findings, template, claude_bin="claude"):
+def refute_with_claude(other_findings, template, repo_dir, claude_bin="claude"):
     proc = subprocess.run(
-        [claude_bin, "-p", _build_prompt(template, other_findings)],
-        capture_output=True, text=True,
+        [claude_bin, "-p", _build_prompt(template, other_findings), "--tools", ""],
+        capture_output=True, text=True, cwd=repo_dir,
     )
     return normalize_verdicts(proc.stdout, len(other_findings))
 
@@ -218,6 +218,6 @@ def refute_with_codex(other_findings, template, repo_dir, codex_bin="codex"):
 def cross_refute(claude_findings, codex_findings, template, repo_dir):
     """Have each model assess only the other model's independent findings."""
     return {
-        "claude": refute_with_claude(codex_findings, template),
+        "claude": refute_with_claude(codex_findings, template, repo_dir),
         "codex": refute_with_codex(claude_findings, template, repo_dir),
     }

@@ -7,9 +7,10 @@
 # and alerts loudly on failure instead of stopping silently.
 export PATH="/opt/homebrew/bin:$HOME/.volta/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-LOG="$ROOT/state/watch.log"
+LOCAL="${DUAL_REVIEW_HOME:-$HOME/.claude/dual-review-local}"
+LOG="$LOCAL/state/watch.log"
 
-mkdir -p "$ROOT/state"
+mkdir -p "$LOCAL/state"
 touch "$LOG"
 chmod 600 "$LOG"
 if [ "$(wc -c < "$LOG" 2>/dev/null || echo 0)" -gt 1048576 ]; then mv -f "$LOG" "$LOG.1"; fi
@@ -21,6 +22,6 @@ if [ "$(wc -c < "$LOG" 2>/dev/null || echo 0)" -gt 1048576 ]; then mv -f "$LOG" 
   rc=${PIPESTATUS[0]}
   echo "tick rc=$rc"
   if [ "$rc" -ne 0 ]; then
-    /usr/bin/osascript -e 'display notification "dual-review tick failed (rc='"$rc"') — see state/watch.log" with title "dual-review"' 2>/dev/null || true
+    /usr/bin/osascript -e 'display notification "dual-review tick failed (rc='"$rc"') — see ~/.claude/dual-review-local/state/watch.log" with title "dual-review"' 2>/dev/null || true
   fi
 } >> "$LOG" 2>&1

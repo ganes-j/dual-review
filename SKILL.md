@@ -9,11 +9,11 @@ A local, keyless watcher that reviews PRs on your personal repos with **both Cla
 
 ## The on-switch is yours
 
-Building the tool does **not** turn it on. It only reviews PRs once you load the launchd agent below. Until then nothing runs. Enabling it means it will autonomously post reviews on every PR in the repos listed under `watch` in `config/allowlist.json` — turn it on deliberately.
+Building the tool does **not** turn it on. It only reviews PRs once you load the launchd agent below. Until then nothing runs. Enabling it means it will autonomously post reviews on every PR in the repos listed under `watch` in `~/.claude/dual-review-local/config/allowlist.json` — turn it on deliberately.
 
 ## Configure
 
-`config/allowlist.json` (copy from `config/allowlist.example.json`; it's gitignored so your repo list stays local):
+`~/.claude/dual-review-local/config/allowlist.json` (copy from `config/allowlist.example.json`; it lives outside the skill folder so your repo list stays local; set `DUAL_REVIEW_HOME` to use another folder):
 - `watch` — the repos it polls each tick. Add repos here when you want them reviewed.
 - `allow` — the safety gate (owner globs, e.g. `your-username/*`). A watched repo must also pass this.
 - `deny` — hard-denied owners (e.g. `your-work-org`). Deny always wins on the auto path. A missing/empty allow or deny list fails closed (nothing runs).
@@ -31,14 +31,14 @@ python3 lib/orchestrator.py --repo your-username/dual-review --pr 1 --force 1   
 
 ## Manual review of a manual_allow repo
 
-Add the exact `owner/name` to `manual_allow` in `config/allowlist.json` first, then:
+Add the exact `owner/name` to `manual_allow` in `~/.claude/dual-review-local/config/allowlist.json` first, then:
 
 ```bash
 python3 lib/orchestrator.py --repo your-work-org/foo --pr 42            # Claude-only (default)
 python3 lib/orchestrator.py --repo your-work-org/foo --pr 42 --codex    # also run the Codex (OpenAI) lane
 ```
 
-A `manual_allow` repo is never auto-polled and requires an explicit `--pr`. It defaults to **Claude-only**; `--codex` opts that run into the Codex (OpenAI) lane. Every manual review is recorded to `state/manual-audit.log` (`timestamp · repo#pr · lanes`) before the review runs. Sending a denied repo's diff to the Codex lane means that source leaves your machine for OpenAI — only enable `--codex` on a work repo if your org sanctions that egress; the Claude-only default keeps it deliberate.
+A `manual_allow` repo is never auto-polled and requires an explicit `--pr`. It defaults to **Claude-only**; `--codex` opts that run into the Codex (OpenAI) lane. Every manual review is recorded to `~/.claude/dual-review-local/state/manual-audit.log` (`timestamp · repo#pr · lanes`) before the review runs. Sending a denied repo's diff to the Codex lane means that source leaves your machine for OpenAI — only enable `--codex` on a work repo if your org sanctions that egress; the Claude-only default keeps it deliberate.
 
 ## Enable the scheduled watcher (your call)
 
@@ -48,7 +48,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.dual-review.watch.pl
 launchctl list | grep dual-review        # status
 ```
 
-Ticks every 5 min (StartInterval), logging to `state/watch.log` (mode 600, secret-scrubbed, rotated). A failed tick fires a macOS notification instead of stopping silently.
+Ticks every 5 min (StartInterval), logging to `~/.claude/dual-review-local/state/watch.log` (mode 600, secret-scrubbed, rotated). A failed tick fires a macOS notification instead of stopping silently.
 
 ## After the review: the resolution loop (Phase B)
 
@@ -67,7 +67,7 @@ contributor) reply to one of the tool's inline finding comments, the next tick:
    - **question** → posts a short clarification.
 
 Replies are treated as untrusted data (a crafted reply can't steer the judge into drafting
-on a dismissed or invalid finding). Each reply is handled once (tracked in `state/`), resolved/
+on a dismissed or invalid finding). Each reply is handled once (tracked in `~/.claude/dual-review-local/state/`), resolved/
 outdated threads are dropped, and a reply the judge couldn't score (e.g. a usage-cap tick) is
 left unprocessed and retried next tick — never a partial post. Drafted fixes are labeled
 unverified LLM output; all posted content is scrubbed of secret-shaped strings.

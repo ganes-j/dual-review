@@ -192,7 +192,7 @@ def judge_reply(finding, reply_body, diff, template, claude_bin="claude"):
     """Run the single Claude judge over one reply; None on any unparseable output (defer)."""
     try:
         proc = subprocess.run(
-            [claude_bin, "-p", _build_judge_prompt(template, finding, reply_body, diff)],
+            [claude_bin, "-p", _build_judge_prompt(template, finding, reply_body, diff), "--tools", ""],
             capture_output=True, text=True,
         )
     except OSError:
